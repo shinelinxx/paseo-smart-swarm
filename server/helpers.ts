@@ -166,7 +166,9 @@ export async function appendNoticeCard(
         message: payload.message,
       },
     })
-    .catch(() => undefined);
+    .catch((err) => {
+      console.error("[smart-swarm] appendNoticeCard timeline.append failed:", err);
+    });
 }
 
 export interface PluginNotificationPayload {

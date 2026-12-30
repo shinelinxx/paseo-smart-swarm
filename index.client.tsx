@@ -196,7 +196,7 @@ export default function contribute(client: PluginClientContext) {
       const trimmedArgs = ctx.args.trim();
       const rawPrompt = trimmedArgs ? `/swarm ${trimmedArgs}` : "/swarm";
 
-      if (ctx.agent.parentAgentId !== null) {
+      if (Boolean(ctx.agent.parentAgentId)) {
         await ctx.paseo.agents.ref(ctx.agent.id).send(rawPrompt);
         return;
       }

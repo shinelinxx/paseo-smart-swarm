@@ -3,11 +3,11 @@ import { z } from "zod";
 
 export const SMART_SWARM_TIMELINE_VERSION = 1 as const;
 
-export const SMART_SWARM_NOTICE_KIND = "smart-swarm.notice" as const;
-export const SMART_SWARM_DISPATCH_KIND = "smart-swarm.dispatch" as const;
-export const SMART_SWARM_COMPLETE_KIND = "smart-swarm.complete" as const;
-export const SMART_SWARM_CLEAN_KIND = "smart-swarm.clean" as const;
-export const SMART_SWARM_CONTEXT_WARNING_KIND = "smart-swarm.context-warning" as const;
+export const SMART_SWARM_NOTICE_KIND = "smart-swarm-notice" as const;
+export const SMART_SWARM_DISPATCH_KIND = "smart-swarm-dispatch" as const;
+export const SMART_SWARM_COMPLETE_KIND = "smart-swarm-complete" as const;
+export const SMART_SWARM_CLEAN_KIND = "smart-swarm-clean" as const;
+export const SMART_SWARM_CONTEXT_WARNING_KIND = "smart-swarm-context-warning" as const;
 
 export const ManagedChildRoleSchema = z.enum(["swarm-commander", "subagent", "reviewer"]);
 export type ManagedChildRole = z.output<typeof ManagedChildRoleSchema>;

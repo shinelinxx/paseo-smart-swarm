@@ -214,7 +214,9 @@ export async function handleSwarmDispatch(
         createdAt: new Date(startedAtMs).toISOString(),
       },
     })
-    .catch(() => undefined);
+    .catch((err) => {
+      console.error("[smart-swarm] dispatch timeline.append failed:", err);
+    });
 
   return {
     mode: "dispatched",
@@ -331,7 +333,9 @@ export async function handleSubDispatch(
         createdAt: new Date(startedAtMs).toISOString(),
       },
     })
-    .catch(() => undefined);
+    .catch((err) => {
+      console.error("[smart-swarm] dispatch timeline.append failed:", err);
+    });
 
   return {
     mode: "dispatched",
@@ -428,7 +432,9 @@ export async function handleReviewDispatch(
         createdAt: new Date(startedAtMs).toISOString(),
       },
     })
-    .catch(() => undefined);
+    .catch((err) => {
+      console.error("[smart-swarm] dispatch timeline.append failed:", err);
+    });
 
   return {
     mode: "dispatched",
@@ -502,7 +508,9 @@ export async function handleCleanSubagents(
         message: baseMessage,
       },
     })
-    .catch(() => undefined);
+    .catch((err) => {
+      console.error("[smart-swarm] dispatch timeline.append failed:", err);
+    });
 
   return {
     archivedCount: archivedIds.length,

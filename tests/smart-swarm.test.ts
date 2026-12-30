@@ -640,6 +640,18 @@ test("ZERO-CONTEXT HARD ASSERTION: server registers NO agent.open.before, NO too
     await cleanup?.();
   }
 
+  // Validate Paseo strict client/server PluginIdSchema for all timeline kinds (lowercase letters, digits, dashes only — NO dots)
+  const PASEO_ID_RE = /^[a-z][a-z0-9-]*$/;
+  for (const kind of [
+    SMART_SWARM_NOTICE_KIND,
+    SMART_SWARM_DISPATCH_KIND,
+    SMART_SWARM_COMPLETE_KIND,
+    SMART_SWARM_CLEAN_KIND,
+    SMART_SWARM_CONTEXT_WARNING_KIND,
+  ]) {
+    assert.match(kind, PASEO_ID_RE, `Timeline kind must match Paseo PluginIdSchema: ${kind}`);
+  }
+
   // Scan all non-test source files for forbidden patterns
   const rootDir = path.resolve(import.meta.dirname, "..");
   const sourceFiles = [
