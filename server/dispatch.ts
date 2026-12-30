@@ -32,9 +32,9 @@ import {
 } from "./helpers";
 import {
   parseSubRoutingPrefix,
-  resolveAntigravityForSwarm,
   resolveCrossFamilyReviewer,
   resolveProviderForSub,
+  resolveProviderForSwarm,
 } from "./providers";
 
 const MAX_TRACKED_CHILDREN = 512;
@@ -55,6 +55,21 @@ const lastCompletionSigByChild = new Map<string, string>();
 export function resetDispatchStateForTests(): void {
   childMetaById.clear();
   lastCompletionSigByChild.clear();
+}
+
+function buildSimulatedSwarmPrompt(taskText: string): string {
+  return [
+    "你正在以 **Paseo 模拟 Swarm 指挥官（Swarm Commander）** 身份执行高并发拆解任务（当前 Provider 无原生 `/swarm`，改用 Paseo 原生子代理编排）。",
+    "",
+    `目标任务：${taskText}`,
+    "",
+    "编排与隔离规范：",
+    "1. 先快速拆解出 2–6 个正交子任务，明确每个子任务的文件所有权与完成标准；",
+    "2. 并行拉起挂载子代理执行：`create_agent(detached: false, subscribe: true, settings: { modeId: \"full-access\" })`（不轮询，等待自动回调）；",
+    "3. **写隔离铁律**：凡并行修改代码的写手子代理，必须为每个写手创建独立 Git worktree/分支，绝不让两个子代理同时修改同一文件；只读调研/审计子代理共享当前目录即可；",
+    "4. 收集全部子代理汇报后，由你负责审查合并各 worktree 分支、清理临时 worktree，并运行项目类型检查与单测验证；",
+    "5. **零僵尸收尾**：全部子代理完成后立即调用 `archive_agent` 逐一归档，最后向父会话返回精炼的结构化交付摘要与验证结果。",
+  ].join("\n");
 }
 
 function buildReadOnlyReviewPrompt(rawTarget: string): string {
@@ -100,10 +115,10 @@ export async function handleSwarmDispatch(
     };
   }
 
-  const trimmedArgs = (input.args ?? "").trim();
-  if (!trimmedArgs) {
+  const { targetProviderId, taskText } = parseSubRoutingPrefix(input.args ?? "");
+  if (!taskText) {
     const message =
-      "请输入任务描述后再执行，例如：`/swarm 重构支付回调并补齐单测`。";
+      "请输入任务描述后再执行，支持可选首词路由 `@codex` / `@claude` / `@opencode` / `@antigravity`。\n\n示例：\n- `/swarm 重构支付回调并补齐单测`（默认路由至原生 Antigravity Swarm，无 `antigravity` 时自动降级模拟）\n- `/swarm @codex 并发拆解并实现多模块改造`（显式使用 Codex 子代理模拟 Swarm）";
     await appendNoticeCard(ctx.paseo, parentAgentId, {
       id: `smart-swarm-empty-${parentAgentId}-${Date.now()}`,
       level: "info",
@@ -125,7 +140,8 @@ export async function handleSwarmDispatch(
   }
 
   const callerThinking = input.thinkingOptionId?.trim() || parentSnap?.thinkingOptionId || undefined;
-  const resolved = await resolveAntigravityForSwarm(
+  const resolved = await resolveProviderForSwarm(
+    targetProviderId,
     input.provider ?? parentSnap?.provider,
     input.model ?? parentSnap?.model,
     callerThinking,
@@ -149,9 +165,10 @@ export async function handleSwarmDispatch(
     };
   }
 
-  const taskSummary = summarizeText(trimmedArgs, 36, "并发攻坚");
-  const title = `Swarm · ${taskSummary}`;
-  const prompt = `/swarm ${trimmedArgs}`;
+  const isSimulated = resolved.swarmMode === "simulated";
+  const taskSummary = summarizeText(taskText, 36, "并发攻坚");
+  const title = isSimulated ? `Swarm(Sim) · ${taskSummary}` : `Swarm · ${taskSummary}`;
+  const prompt = isSimulated ? buildSimulatedSwarmPrompt(taskText) : `/swarm ${taskText}`;
 
   const childHandle = await ctx.paseo.agents.create({
     parent: parentAgentId,

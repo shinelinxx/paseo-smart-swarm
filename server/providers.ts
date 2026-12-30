@@ -116,11 +116,21 @@ async function resolveProviderModelSpec(
   return fallbackModel ? composeProviderSpec(normalized, fallbackModel) : normalized;
 }
 
+export type SwarmExecutionMode = "native" | "simulated";
+
 export type ProviderResolutionResult =
-  | { ok: true; provider: string; thinkingOptionId?: string; degraded?: boolean; note?: string }
+  | {
+      ok: true;
+      provider: string;
+      thinkingOptionId?: string;
+      degraded?: boolean;
+      swarmMode?: SwarmExecutionMode;
+      note?: string;
+    }
   | { ok: false; reason: string };
 
-export async function resolveAntigravityForSwarm(
+export async function resolveProviderForSwarm(
+  targetProviderId: RoutingProviderId | null,
   callerProvider: string | null | undefined,
   callerModel: string | null | undefined,
   callerThinking: string | undefined,
@@ -128,9 +138,44 @@ export async function resolveAntigravityForSwarm(
   cwd?: string,
 ): Promise<ProviderResolutionResult> {
   const callerSpec = composeProviderSpec(callerProvider, callerModel);
-  const { providerId } = parseProviderSpec(callerSpec);
+  const { providerId: callerPid } = parseProviderSpec(callerSpec);
+  const hostProviders = await listHostProviders(paseo);
+  const isAvailableOnHost = (pid: string): boolean => {
+    if (!hostProviders) return true;
+    const found = hostProviders.find((p) => p.provider === pid);
+    return Boolean(found?.available);
+  };
 
-  if (providerId === "antigravity") {
+  // 1. Explicit non-Antigravity target (e.g. /swarm @codex <task>) -> simulated Swarm via Paseo subagents
+  if (targetProviderId && targetProviderId !== "antigravity") {
+    if (!isAvailableOnHost(targetProviderId)) {
+      return {
+        ok: false,
+        reason: `宿主机未检测到可用的 \`${targetProviderId}\` Provider，无法启动 \`@${targetProviderId}\` 模拟 Swarm 指挥官。`,
+      };
+    }
+    const provider =
+      targetProviderId === callerPid && callerSpec.includes("/")
+        ? callerSpec
+        : await resolveProviderModelSpec(
+            targetProviderId,
+            DEFAULT_MODEL_BY_PROVIDER[targetProviderId] ?? [],
+            paseo,
+            cwd,
+          );
+    const thinkingOptionId =
+      targetProviderId === callerPid && callerThinking ? callerThinking : undefined;
+    return {
+      ok: true,
+      provider,
+      ...(thinkingOptionId ? { thinkingOptionId } : {}),
+      swarmMode: "simulated",
+      note: `按 \`@${targetProviderId}\` 启动 Paseo 子代理模拟 Swarm（\`${provider}\`）`,
+    };
+  }
+
+  // 2. Native Antigravity path (default or explicit @antigravity)
+  if (callerPid === "antigravity" && (!targetProviderId || targetProviderId === "antigravity")) {
     const provider = callerSpec.includes("/")
       ? callerSpec
       : await resolveProviderModelSpec(
@@ -143,33 +188,82 @@ export async function resolveAntigravityForSwarm(
       ok: true,
       provider,
       ...(callerThinking ? { thinkingOptionId: callerThinking } : {}),
+      swarmMode: "native",
     };
   }
 
-  const hostProviders = await listHostProviders(paseo);
-  if (hostProviders) {
-    const ag = hostProviders.find((p) => p.provider === "antigravity");
-    if (!ag || !ag.available) {
-      return {
-        ok: false,
-        reason:
-          "当前主会话并非 Antigravity，且宿主机未检测到可用的 `antigravity` Provider，无法自动路由拉起 Swarm 指挥官。",
-      };
-    }
+  if (isAvailableOnHost("antigravity")) {
+    const provider = await resolveProviderModelSpec(
+      "antigravity",
+      DEFAULT_MODEL_BY_PROVIDER.antigravity,
+      paseo,
+      cwd,
+    );
+    return {
+      ok: true,
+      provider,
+      thinkingOptionId: "medium",
+      swarmMode: "native",
+      note:
+        targetProviderId === "antigravity"
+          ? `已按 \`@antigravity\` 路由至原生 Swarm（\`${provider}\`）`
+          : `已从 \`${callerPid || "unknown"}\` 自动路由至原生 Swarm（\`${provider}\`）`,
+    };
   }
 
-  const provider = await resolveProviderModelSpec(
-    "antigravity",
-    DEFAULT_MODEL_BY_PROVIDER.antigravity,
-    paseo,
-    cwd,
-  );
+  if (targetProviderId === "antigravity") {
+    return {
+      ok: false,
+      reason: "宿主机未检测到可用的 `antigravity` Provider，无法启动 `@antigravity` 原生 Swarm 指挥官。",
+    };
+  }
+
+  // 3. Zero-tool graceful fallback when host has no Antigravity: simulate Swarm on an available provider
+  const fallbackCandidates = [
+    ...(callerPid && callerPid !== "antigravity" ? [callerPid] : []),
+    "codex",
+    "claude",
+    "opencode",
+  ].filter((pid, idx, arr) => arr.indexOf(pid) === idx);
+
+  const chosenFallback = fallbackCandidates.find((pid) => isAvailableOnHost(pid)) ?? null;
+  if (chosenFallback) {
+    const provider =
+      chosenFallback === callerPid && callerSpec.includes("/")
+        ? callerSpec
+        : await resolveProviderModelSpec(
+            chosenFallback,
+            DEFAULT_MODEL_BY_PROVIDER[chosenFallback] ?? [],
+            paseo,
+            cwd,
+          );
+    const thinkingOptionId =
+      chosenFallback === callerPid && callerThinking ? callerThinking : undefined;
+    return {
+      ok: true,
+      provider,
+      ...(thinkingOptionId ? { thinkingOptionId } : {}),
+      degraded: true,
+      swarmMode: "simulated",
+      note: `宿主机未检测到可用 \`antigravity\`，已降级为 Paseo 子代理模拟 Swarm（\`${provider}\`）`,
+    };
+  }
+
   return {
-    ok: true,
-    provider,
-    thinkingOptionId: "medium",
-    note: `已从 \`${providerId || "unknown"}\` 自动路由至 \`${provider}\``,
+    ok: false,
+    reason:
+      "宿主机未检测到任何可用的 Provider（`antigravity` / `codex` / `claude` / `opencode`），无法启动 `/swarm` 指挥官。",
   };
+}
+
+export async function resolveAntigravityForSwarm(
+  callerProvider: string | null | undefined,
+  callerModel: string | null | undefined,
+  callerThinking: string | undefined,
+  paseo: PluginHandlerContext["paseo"],
+  cwd?: string,
+): Promise<ProviderResolutionResult> {
+  return resolveProviderForSwarm(null, callerProvider, callerModel, callerThinking, paseo, cwd);
 }
 
 export async function resolveProviderForSub(

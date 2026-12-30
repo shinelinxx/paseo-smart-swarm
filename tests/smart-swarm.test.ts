@@ -233,8 +233,9 @@ test("/swarm empty args posts 0-Token notice card without spawning child", async
   assert.equal(env.appendedItems[0].item.kind, SMART_SWARM_NOTICE_KIND);
 });
 
-test("/swarm cross-provider auto-routes to antigravity or warns when unavailable", async () => {
+test("/swarm cross-provider auto-routes to antigravity, falls back to simulated Swarm when antigravity unavailable, and supports explicit @codex", async () => {
   resetDispatchStateForTests();
+  // 1) Codex caller + antigravity available -> auto-routes to native Antigravity Swarm
   const okEnv = createMockEnv({
     availableProviders: [
       { provider: "codex", available: true },
@@ -248,11 +249,52 @@ test("/swarm cross-provider auto-routes to antigravity or warns when unavailable
   const okRes = await handleSwarmDispatch({ parentAgentId: "codex-root", args: "多模块审计" }, okEnv.ctx);
   assert.equal(okRes.mode, "dispatched");
   assert.equal((okEnv.createdCalls[0].config as { provider: string }).provider, "antigravity/gemini-4-neon");
+  assert.equal(okEnv.createdCalls[0].prompt, "/swarm 多模块审计");
 
-  const unavailEnv = createMockEnv({
+  // 2) Host has no antigravity -> gracefully falls back to simulated Swarm on available codex
+  const simFallbackEnv = createMockEnv({
     availableProviders: [
       { provider: "codex", available: true },
       { provider: "antigravity", available: false },
+    ],
+    agents: [
+      { id: "codex-root", cwd: "/tmp/demo", provider: "codex", model: "gpt-6.3-astra", parentAgentId: null },
+    ],
+  });
+  const simFallbackRes = await handleSwarmDispatch(
+    { parentAgentId: "codex-root", args: "多模块审计" },
+    simFallbackEnv.ctx,
+  );
+  assert.equal(simFallbackRes.mode, "dispatched");
+  assert.equal((simFallbackEnv.createdCalls[0].config as { provider: string }).provider, "codex/gpt-6.3-astra");
+  assert.match(String(simFallbackEnv.createdCalls[0].title), /^Swarm\(Sim\)/);
+  assert.match(String(simFallbackEnv.createdCalls[0].prompt), /create_agent/);
+  assert.match(String(simFallbackEnv.createdCalls[0].prompt), /worktree/);
+  assert.match(String(simFallbackEnv.createdCalls[0].prompt), /archive_agent/);
+
+  // 3) Explicit /swarm @codex even when antigravity IS available -> simulated Swarm on codex
+  const explicitCodexRes = await handleSwarmDispatch(
+    { parentAgentId: "codex-root", args: "@codex 并发重构认证层" },
+    okEnv.ctx,
+  );
+  assert.equal(explicitCodexRes.mode, "dispatched");
+  assert.equal((okEnv.createdCalls[1].config as { provider: string }).provider, "codex/gpt-6.3-astra");
+  assert.match(String(okEnv.createdCalls[1].prompt), /并发重构认证层/);
+  assert.match(String(okEnv.createdCalls[1].prompt), /Swarm Commander/);
+
+  // 4) Explicit /swarm @codex with empty task -> noop usage card
+  const emptyExplicitRes = await handleSwarmDispatch(
+    { parentAgentId: "codex-root", args: "@codex   " },
+    okEnv.ctx,
+  );
+  assert.equal(emptyExplicitRes.mode, "noop");
+
+  // 5) No provider available at all -> unavailable warning card
+  const unavailEnv = createMockEnv({
+    availableProviders: [
+      { provider: "codex", available: false },
+      { provider: "antigravity", available: false },
+      { provider: "claude", available: false },
     ],
     agents: [{ id: "codex-root", cwd: "/tmp/demo", provider: "codex", parentAgentId: null }],
   });

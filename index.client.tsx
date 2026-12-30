@@ -189,8 +189,9 @@ export default function contribute(client: PluginClientContext) {
   const removeSwarmCmd = client.addSlashCommand({
     name: "swarm",
     context: "agent",
-    description: "派发挂载 Swarm 指挥官子代理执行并发任务（主会话零阻塞，子会话内防套娃透传）",
-    argumentHint: "<任务描述>",
+    description:
+      "派发挂载 Swarm 指挥官子代理（默认路由 Antigravity 原生 Swarm；无 agy 或显式 @codex/@claude 时降级为 Paseo 子代理模拟）",
+    argumentHint: "[@provider] <任务描述>",
     async onSubmit(ctx) {
       const trimmedArgs = ctx.args.trim();
       const rawPrompt = trimmedArgs ? `/swarm ${trimmedArgs}` : "/swarm";

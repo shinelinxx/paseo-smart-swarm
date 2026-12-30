@@ -12,7 +12,7 @@
 
 | 命令 | 说明 |
 | --- | --- |
-| `/swarm <任务>` | 直接覆盖前端 `/swarm` 命令。在主会话触发时前端拦截，自动拉起挂载在主会话下的 `swarm-commander` 子代理（`modeId: "full-access"`，侧边栏缩进树可见），主会话 **0 阻塞**；若主会话非 `antigravity` 则自动路由至宿主机可用 `antigravity`；已在子代理内触发时自动原样透传原生 `/swarm` 防套娃；完工（`backgroundWork.count === 0`）后向主会话幂等推送 1 张 0-Token 完工摘要卡片 + 原生系统通知。 |
+| `/swarm [@provider] <任务>` | 直接覆盖前端 `/swarm` 命令。在主会话触发时前端拦截，自动拉起挂载在主会话下的 `swarm-commander` 子代理（`modeId: "full-access"`，侧边栏缩进树可见），主会话 **0 阻塞**；默认优先路由至宿主机可用 `antigravity` 跑原生 Swarm，**当宿主机未安装 `antigravity` 或显式指定 `@codex` / `@claude` / `@opencode` 时，自动零工具降级为 Paseo 子代理 + Git worktree 模拟 Swarm**；已在子代理内触发时自动原样透传防套娃；完工（`backgroundWork.count === 0`）后向主会话幂等推送 1 张 0-Token 完工摘要卡片 + 原生系统通知。 |
 | `/sub [@provider] <任务>` | 前端 0-Token 一键拉起普通异步挂载子代理（`modeId: "full-access"`），省去主会话 AI 转述的一轮 LLM 来回。支持可选首词路由前缀 `@codex`、`@antigravity`、`@claude`、`@opencode`（如 `/sub @codex 排查日志`）；省略前缀则继承当前会话的 Provider、模型与思考档位。 |
 | `/review [目标]` | 一键拉起严格只读的**跨模型家族审官子代理**（`antigravity` ↔ `codex` 互审，单 Provider 环境下优雅降级），默认审查当前未提交改动，也可指定 PR、分支或文件路径，要求输出 `[GATE] PASS \| CONCERNS \| VETO` 结构化裁决。完工后推送裁决摘要卡片 + 原生通知，并**自动归档**临时审官子代理，零僵尸 Tab。 |
 | `/clean` | 扫描当前主会话下所有未归档的直接子代理，**仅归档已完成/终止状态**（`idle`、`closed`、`error`），绝不误杀 `running` 或 `initializing` 中的任务，并回传 0-Token 清理汇总卡片。 |
