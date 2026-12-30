@@ -1,0 +1,40 @@
+{
+  "name": "paseo-smart-swarm",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Zero-context Paseo infrastructure plugin for subagent-hosted /swarm, /sub, cross-family /review, /clean, and 0-token context alerts.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shinelinxx/paseo-smart-swarm.git"
+  },
+  "homepage": "https://github.com/shinelinxx/paseo-smart-swarm#readme",
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "swarm",
+    "subagent"
+  ],
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "index.server.ts",
+    "index.client.tsx",
+    "server/",
+    "shared/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./tests/ts-bundler-loader.mjs --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.17.4",
+    "@types/node": "^25.5.0",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}
